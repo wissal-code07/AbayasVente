@@ -109,7 +109,14 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',   # React dev server
     'http://127.0.0.1:5173',
+    'https://abayas-vente.vercel.app',
+
 ]
+
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://abayas-vente.*\.vercel\.app$",
+]
+
 CORS_ALLOW_CREDENTIALS = True
 
 # ── Internationalisation ──
