@@ -14,6 +14,10 @@ class ProduitTests(BaseAPITest):
         r = self.client.get("/api/products/?search=variée")
         self.assertEqual([p["name"] for p in r.data["results"]], ["Abaya variée"])
 
+    def test_filtre_plusieurs_tailles(self):
+        r = self.client.get("/api/products/?size=M,XL")
+        self.assertEqual([p["name"] for p in r.data["results"]], ["Abaya variée"])
+
     def test_detail_avec_variantes(self):
         r = self.client.get(f"/api/products/{self.variee.slug}/")
         self.assertEqual(len(r.data["variants"]), 2)
