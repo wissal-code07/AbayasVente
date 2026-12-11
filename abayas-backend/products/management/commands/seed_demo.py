@@ -1,5 +1,9 @@
 """Données de démonstration : produits (avec les images de media/products), variantes,
-un administrateur, une cliente, des commandes et un code promo. Mot de passe : Abayas@2025"""
+un administrateur, une cliente, des commandes et un code promo. Mot de passe : Abayas@2025
+
+    python manage.py seed_demo              # tout (pour tester en local)
+    python manage.py seed_demo --catalogue  # uniquement les produits : aucun compte de démonstration
+"""
 import random
 from datetime import timedelta
 from pathlib import Path
@@ -33,32 +37,55 @@ PRODUITS = [
      "Une abaya simple et élégante, à porter en toute occasion."),
     ("Abaya Kimono", "عباية كيمونو", "Moderne", 5900, None, "new", ["télécharger_1.jpg"],
      "Style kimono ouvert, ceinture assortie."),
+    ("Abaya Bicolore Chocolat", "عباية بلونين شوكولاتة", "Moderne", 6900, None, "new", ["télécharger_2.jpg"],
+     "Kimono chocolat sur robe sable, bandes contrastées aux manches."),
+    ("Abaya Organza Poudrée", "عباية أورغانزا وردية", "Premium", 13900, None, "new",
+     ["Абая_из_премиальной_органзы_в_пудровом_цвете_.jpg"],
+     "Organza premium aux reflets nacrés, manches papillon et hijab assorti."),
+    ("Abaya Organza Indigo", "عباية أورغانزا نيلية", "Soirée", 11900, 13500, "promo",
+     ["Абая_из_премиальной_органзы_в_цвете_индиго_.jpg"],
+     "Voile d'organza indigo sur fond satiné, traîne légère pour les soirées."),
 ]
+
+# Couleurs réellement proposées pour chaque modèle (sinon deux couleurs au hasard)
+COULEURS_PRODUIT = {
+    "Abaya Noire Brodée": ["Noir"], "Abaya Dentelle": ["Noir"], "Abaya Cristal": ["Noir", "Bleu nuit"],
+    "Abaya Blanche Cérémonie": ["Blanc"], "Abaya Nuit Impériale": ["Bleu nuit"], "Abaya Kimono": ["Bleu nuit", "Noir"],
+    "Abaya Bicolore Chocolat": ["Beige", "Noir"], "Abaya Organza Poudrée": ["Rose poudré", "Beige"],
+    "Abaya Organza Indigo": ["Bleu nuit"],
+}
 
 
 class Command(BaseCommand):
     help = "Ajoute des données de démonstration."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--catalogue", action="store_true",
+                            help="Ajoute seulement les produits (pas de comptes ni de commandes de démonstration).")
+
     @transaction.atomic
     def handle(self, *args, **opts):
         rng = random.Random(4)
+        catalogue = opts.get("catalogue", False)
         dossier = Path(settings.MEDIA_ROOT) / "products"
         tailles = list(Size.objects.exclude(name="Unique"))
         couleurs = {c.name: c for c in Color.objects.all()}
 
-        admin, cree = User.objects.get_or_create(email="admin@abayas.dz", defaults=dict(
-            first_name="Admin", last_name="Abayas", is_staff=True, is_superuser=True))
-        if cree:
-            admin.set_password(MDP)
-            admin.save()
-        cliente, cree = User.objects.get_or_create(email="cliente@abayas.dz", defaults=dict(
-            first_name="Amina", last_name="Benali", phone="0555123456"))
-        if cree:
-            cliente.set_password(MDP)
-            cliente.save()
-            Address.objects.create(user=cliente, label="Domicile", first_name="Amina", last_name="Benali",
-                                   address="12 rue Didouche Mourad", city="Alger Centre", wilaya="Alger",
-                                   phone="0555123456")
+        admin = cliente = None
+        if not catalogue:
+            admin, cree = User.objects.get_or_create(email="admin@abayas.dz", defaults=dict(
+                first_name="Admin", last_name="Abayas", is_staff=True, is_superuser=True))
+            if cree:
+                admin.set_password(MDP)
+                admin.save()
+            cliente, cree = User.objects.get_or_create(email="cliente@abayas.dz", defaults=dict(
+                first_name="Amina", last_name="Benali", phone="0555123456"))
+            if cree:
+                cliente.set_password(MDP)
+                cliente.save()
+                Address.objects.create(user=cliente, label="Domicile", first_name="Amina", last_name="Benali",
+                                       address="12 rue Didouche Mourad", city="Alger Centre", wilaya="Alger",
+                                       phone="0555123456")
 
         produits = []
         for nom, nom_ar, cat, prix, ancien, badge, images, desc in PRODUITS:
@@ -79,13 +106,19 @@ class Command(BaseCommand):
                     else:  # réutilise le fichier déjà présent dans media/products
                         img.image.name = f"products/{fichier}"
                     img.save()
-            for coul in rng.sample(list(couleurs), 2):
+            choix = [c for c in COULEURS_PRODUIT.get(nom, []) if c in couleurs] or rng.sample(list(couleurs), 2)
+            for coul in choix:
                 for t in tailles[:4]:
-                    ProductVariant.objects.create(product=p, size=t, color=couleurs[coul], stock=rng.randint(0, 6))
+                    ProductVariant.objects.create(product=p, size=t, color=couleurs[coul], stock=rng.randint(2, 8))
                     p.sizes.add(t)
                 p.colors.add(couleurs[coul])
             p.sync_stock()
             produits.append(p)
+
+        if catalogue:
+            self.stdout.write(self.style.SUCCESS(f"Catalogue : {len(produits)} produits dans "
+                                                 f"{Category.objects.filter(products__isnull=False).distinct().count()} catégories."))
+            return
 
         Coupon.objects.get_or_create(code="BIENVENUE10", defaults=dict(type="percent", value=10, min_amount=5000))
 

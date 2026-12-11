@@ -2,18 +2,18 @@
 
     python manage.py init_projet           # base prête
     python manage.py init_projet --demo    # + produits, client et commandes de démonstration
+
+Si les variables ADMIN_EMAIL et ADMIN_PASSWORD sont définies (par exemple sur Render),
+le compte administrateur est créé automatiquement s'il n'existe pas encore.
+Si SEED_CATALOGUE=1 et que la boutique n'a encore aucun produit, le catalogue de départ
+(produits, variantes et images) est ajouté une seule fois.
 """
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
-from products.models import Category, Color, Size
+from products.preparation import creer_admin, creer_referentiels, peupler_catalogue_si_vide
 from users.models import User
-
-TAILLES = ["S", "M", "L", "XL", "XXL", "Unique"]
-COULEURS = [("Noir", "أسود", "#111111"), ("Blanc", "أبيض", "#f7f5f0"), ("Beige", "بيج", "#d9c4a5"),
-            ("Bordeaux", "خمري", "#6d1a2a"), ("Bleu nuit", "أزرق داكن", "#1c2541"), ("Vert", "أخضر", "#2f5d50"),
-            ("Gris", "رمادي", "#8a8a8a"), ("Rose poudré", "وردي", "#e8c4c4")]
-CATEGORIES = [("Classique", "كلاسيكية"), ("Soirée", "سهرة"), ("Moderne", "عصرية"), ("Premium", "فاخرة")]
 
 
 class Command(BaseCommand):
@@ -23,22 +23,25 @@ class Command(BaseCommand):
         parser.add_argument("--demo", action="store_true", help="Ajoute aussi des données de démonstration.")
 
     def handle(self, *args, **opts):
+        moteur = settings.DATABASES["default"]["ENGINE"]
+        if "sqlite" in moteur and not settings.DEBUG:
+            self.stdout.write(self.style.WARNING(
+                "⚠ Aucune DATABASE_URL : la base SQLite sera effacée à chaque redéploiement. "
+                "Ajoutez une base PostgreSQL (variable DATABASE_URL)."
+            ))
         call_command("migrate", interactive=False, verbosity=0)
         self.stdout.write("✔ Base de données à jour")
-        for i, nom in enumerate(TAILLES):
-            Size.objects.get_or_create(name=nom, defaults={"order": i})
-        for nom, ar, hexa in COULEURS:
-            Color.objects.get_or_create(name=nom, defaults={"name_ar": ar, "hex": hexa})
-        for nom, ar in CATEGORIES:
-            if not Category.objects.filter(name__iexact=nom).exists():
-                Category.objects.create(name=nom, name_ar=ar)
-        self.stdout.write(f"✔ Référentiels : {Size.objects.count()} tailles, {Color.objects.count()} couleurs, "
-                          f"{Category.objects.count()} catégories, 58 wilayas")
+        self.stdout.write(creer_referentiels() + ", 58 wilayas")
         if opts["demo"]:
             call_command("seed_demo")
+        else:
+            peupler_catalogue_si_vide()
+        message = creer_admin()
+        if message:
+            self.stdout.write(self.style.SUCCESS(message))
         if not User.objects.filter(is_staff=True).exists():
             self.stdout.write(self.style.WARNING(
-                "Aucun administrateur : créez-en un avec « python manage.py createsuperuser »"
-                + (" ou utilisez admin@abayas.dz (démo)." if opts["demo"] else ".")
+                "Aucun administrateur : définissez ADMIN_EMAIL / ADMIN_PASSWORD ou lancez « python manage.py createsuperuser »"
+                + (" (ou utilisez admin@abayas.dz en démo)." if opts["demo"] else ".")
             ))
         self.stdout.write(self.style.SUCCESS("Projet prêt."))
