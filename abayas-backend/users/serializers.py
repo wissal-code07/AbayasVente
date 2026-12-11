@@ -1,10 +1,7 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth.password_validation import validate_password
-from django.db.models import Sum
-from .models import User, Address
-from products.models import Product, Category, Color, Size
-from orders.models import Order, OrderItem
+from .models import Address, User
 
 
 # ── Auth serializers ──
@@ -18,6 +15,11 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['last_name']  = user.last_name
         token['is_staff']   = user.is_staff
         return token
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data['user'] = UserSerializer(self.user).data
+        return data
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -33,6 +35,12 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"password": "Les mots de passe ne correspondent pas."})
         return attrs
 
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet e-mail.")
+        return value
+
     def create(self, validated_data):
         validated_data.pop('password2')
         user = User.objects.create_user(**validated_data)
@@ -44,8 +52,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model  = User
-        fields = ['id', 'email', 'first_name', 'last_name', 'phone', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'email', 'first_name', 'last_name', 'phone', 'is_staff', 'created_at']
+        read_only_fields = ['id', 'email', 'is_staff', 'created_at']
 
 
 class UpdateProfileSerializer(serializers.ModelSerializer):
@@ -67,6 +75,16 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 # ── Address serializers ──
 
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(validators=[validate_password])
+
+
 class AddressSerializer(serializers.ModelSerializer):
     class Meta:
         model  = Address
@@ -79,86 +97,13 @@ class AddressSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
-# ── Admin Product serializer ──
-
-class AdminProductSerializer(serializers.ModelSerializer):
-    category_name = serializers.SerializerMethodField(read_only=True)
-    colors        = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
-    sizes         = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
-    colors_names  = serializers.SerializerMethodField(read_only=True)
-    sizes_names   = serializers.SerializerMethodField(read_only=True)
-
-    class Meta:
-        model  = Product
-        fields = [
-            'id', 'name', 'slug', 'description', 'category', 'category_name',
-            'price', 'old_price', 'stock', 'badge', 'is_active', 'created_at',
-            'colors', 'sizes', 'colors_names', 'sizes_names'
-        ]
-        extra_kwargs = {'slug': {'required': False}}
-
-    def get_category_name(self, obj):
-        return obj.category.name if obj.category else ""
-
-    def get_colors_names(self, obj):
-        return [{'id': c.id, 'name': c.name, 'hex': c.hex} for c in obj.colors.all()]
-
-    def get_sizes_names(self, obj):
-        return [{'id': s.id, 'name': s.name} for s in obj.sizes.all()]
-
-    def update(self, instance, validated_data):
-        colors = self.initial_data.getlist('colors') if hasattr(self.initial_data, 'getlist') else self.initial_data.get('colors', [])
-        sizes  = self.initial_data.getlist('sizes')  if hasattr(self.initial_data, 'getlist') else self.initial_data.get('sizes',  [])
-        instance = super().update(instance, validated_data)
-        if colors is not None:
-            instance.colors.set(colors)
-        if sizes is not None:
-            instance.sizes.set(sizes)
-        return instance
-
-    def create(self, validated_data):
-        colors = self.initial_data.getlist('colors') if hasattr(self.initial_data, 'getlist') else self.initial_data.get('colors', [])
-        sizes  = self.initial_data.getlist('sizes')  if hasattr(self.initial_data, 'getlist') else self.initial_data.get('sizes',  [])
-        instance = super().create(validated_data)
-        if colors:
-            instance.colors.set(colors)
-        if sizes:
-            instance.sizes.set(sizes)
-        return instance
-    
-# ── Order serializers ──
-
-class OrderItemSerializer(serializers.ModelSerializer):
-    class Meta:
-        model  = OrderItem
-        fields = ['id', 'product', 'product_name', 'quantity', 'product_price', 'size', 'color']
-
-
-class OrderSerializer(serializers.ModelSerializer):
-    items = OrderItemSerializer(many=True, read_only=True)
-
-    class Meta:
-        model  = Order
-        fields = '__all__'
-
-
-# ── Admin User serializer ──
+# ── Admin ──
 
 class AdminUserSerializer(serializers.ModelSerializer):
-    orders_count = serializers.SerializerMethodField()
-    total_spent  = serializers.SerializerMethodField()
+    orders_count = serializers.IntegerField(read_only=True, default=0)
+    total_spent  = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True, default=0)
 
     class Meta:
         model  = User
-        fields = [
-            'id', 'email', 'first_name', 'last_name',
-            'phone', 'is_active', 'created_at',
-            'orders_count', 'total_spent'
-        ]
-
-    def get_orders_count(self, obj):
-        return obj.orders.count()
-
-    def get_total_spent(self, obj):
-        result = obj.orders.filter(status='delivered').aggregate(total=Sum('total'))
-        return float(result['total'] or 0)
+        fields = ['id', 'email', 'first_name', 'last_name', 'phone', 'is_active', 'created_at',
+                  'orders_count', 'total_spent']

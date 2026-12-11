@@ -1,16 +1,21 @@
 from django.urls import path
+
 from .views import (
-    OrderListCreateView, OrderDetailView, CancelOrderView,
-    AdminOrderListView, AdminOrderUpdateView
+    CancelOrderView,
+    CheckoutConfigView,
+    OrderDetailView,
+    OrderListCreateView,
+    PaymentWebhookView,
+    PayOrderView,
+    QuoteView,
 )
 
 urlpatterns = [
-    # Client
-    path('',              OrderListCreateView.as_view(), name='order_list_create'),
-    path('<int:pk>/',     OrderDetailView.as_view(),     name='order_detail'),
-    path('<int:pk>/cancel/', CancelOrderView.as_view(),  name='order_cancel'),
-
-    # Admin
-    path('admin/all/',       AdminOrderListView.as_view(),   name='admin_order_list'),
-    path('admin/<int:pk>/',  AdminOrderUpdateView.as_view(), name='admin_order_update'),
+    path('',                 OrderListCreateView.as_view(), name='order_list_create'),
+    path('config/',          CheckoutConfigView.as_view(),  name='checkout_config'),
+    path('quote/',           QuoteView.as_view(),           name='order_quote'),
+    path('payment/webhook/', PaymentWebhookView.as_view(),  name='payment_webhook'),
+    path('<int:pk>/',        OrderDetailView.as_view(),     name='order_detail'),
+    path('<int:pk>/cancel/', CancelOrderView.as_view(),     name='order_cancel'),
+    path('<int:pk>/pay/',    PayOrderView.as_view(),        name='order_pay'),
 ]
