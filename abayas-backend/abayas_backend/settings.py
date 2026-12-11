@@ -95,6 +95,7 @@ DATABASES = {
     'default': dj_database_url.config(
         default=config('DATABASE_URL', default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
         conn_max_age=600,
+        conn_health_checks=True,  # reconnecte si la base (Neon…) a fermé la connexion après une mise en veille
     )
 }
 

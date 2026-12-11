@@ -3,4 +3,5 @@
 set -o errexit
 pip install -r requirements.txt
 python manage.py collectstatic --noinput
-python manage.py migrate --noinput
+# Migrations + tailles, couleurs, catégories, wilayas + administrateur (ADMIN_EMAIL / ADMIN_PASSWORD)
+python manage.py init_projet

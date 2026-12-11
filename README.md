@@ -35,8 +35,14 @@ Tout est facultatif en local. Copiez `abayas-backend/.env.example` en `.env` pou
 
 ## Déploiement sur Render
 
-- Build command : `./build.sh` — Start command : `gunicorn abayas_backend.wsgi`
-- Variables : `SECRET_KEY`, `DATABASE_URL`, `CLOUDINARY_URL`, `FRONTEND_URL`, `BACKEND_URL`, `ALLOWED_HOSTS`
+- Root directory : `abayas-backend` — Build command : `./build.sh` — Start command : `gunicorn abayas_backend.wsgi`
+- Variables : `SECRET_KEY`, `DATABASE_URL`, `CLOUDINARY_URL`, `FRONTEND_URL`, `BACKEND_URL`, `ALLOWED_HOSTS`,
+  `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+- **Base de données** : sans `DATABASE_URL`, Django utilise un fichier SQLite effacé à chaque redéploiement.
+  Créez une base PostgreSQL (par exemple gratuite sur [Neon](https://neon.com)) et collez son adresse
+  de connexion dans `DATABASE_URL`.
+- `./build.sh` applique les migrations, ajoute tailles, couleurs, catégories et wilayas, puis crée
+  l'administrateur défini par `ADMIN_EMAIL` / `ADMIN_PASSWORD` s'il n'existe pas encore (aucun shell nécessaire).
 
 ## Fonctionnalités
 
