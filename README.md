@@ -41,6 +41,8 @@ Tout est facultatif en local. Copiez `abayas-backend/.env.example` en `.env` pou
 - **Base de données** : sans `DATABASE_URL`, Django utilise un fichier SQLite effacé à chaque redéploiement.
   Créez une base PostgreSQL (par exemple gratuite sur [Neon](https://neon.com)) et collez son adresse
   de connexion dans `DATABASE_URL`.
+- Après chaque `migrate` (donc aussi avec la commande de build classique de Render), si `ADMIN_EMAIL` ou
+  `SEED_CATALOGUE` est défini, la boutique est préparée automatiquement.
 - `./build.sh` applique les migrations, ajoute tailles, couleurs, catégories et wilayas, puis crée
   l'administrateur défini par `ADMIN_EMAIL` / `ADMIN_PASSWORD` s'il n'existe pas encore (aucun shell nécessaire).
 - Avec `SEED_CATALOGUE=1`, une boutique vide reçoit une seule fois le catalogue de départ : 11 abayas réparties
