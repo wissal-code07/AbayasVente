@@ -5,6 +5,8 @@
 
 Si les variables ADMIN_EMAIL et ADMIN_PASSWORD sont définies (par exemple sur Render),
 le compte administrateur est créé automatiquement s'il n'existe pas encore.
+Si SEED_CATALOGUE=1 et que la boutique n'a encore aucun produit, le catalogue de départ
+(produits, variantes et images) est ajouté une seule fois.
 """
 import os
 
@@ -12,7 +14,7 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
-from products.models import Category, Color, Size
+from products.models import Category, Color, Product, Size
 from users.models import User
 
 TAILLES = ["S", "M", "L", "XL", "XXL", "Unique"]
@@ -48,6 +50,8 @@ class Command(BaseCommand):
                           f"{Category.objects.count()} catégories, 58 wilayas")
         if opts["demo"]:
             call_command("seed_demo")
+        elif os.environ.get("SEED_CATALOGUE", "").lower() in ("1", "true", "oui") and not Product.objects.exists():
+            call_command("seed_demo", catalogue=True)
         self.creer_admin()
         if not User.objects.filter(is_staff=True).exists():
             self.stdout.write(self.style.WARNING(
